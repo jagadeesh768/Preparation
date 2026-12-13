@@ -78,6 +78,9 @@ The Java package namespace is currently `com.example.demo`; the Gateway package 
 
 ## Jenkins
 
-The root Gradle wrapper, gateway Gradle build, and frontend lockfile are included for
-CI. A Windows Jenkins agent needs Java 21 and Node.js available to its service
-account. Keep API keys in Jenkins Credentials for deployment jobs rather than in Git.
+The root `Jenkinsfile` runs backend tests and packaging, builds the Gateway, and runs
+`npm ci` plus the frontend production build. Create a Pipeline job using "Pipeline
+script from SCM", select Git, set the repository URL and `main` branch, and use
+`Jenkinsfile` as the script path. The Windows Jenkins agent needs Java 21 and Node.js
+available to its service account. These build stages do not need an OpenAI API key;
+keep API keys in Jenkins Credentials for deployment jobs rather than in Git.
