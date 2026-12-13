@@ -1,9 +1,10 @@
 # Instrument Guide
 
-Instrument Guide is a full-stack application for technical information and guidance
-about electrical and electronics instruments. It includes a Java 21 / Spring Boot AI
-service, a Spring Cloud API Gateway, a React/Vite frontend, MongoDB catalog and history
-storage, and PostgreSQL with pgvector for datasheet retrieval.
+A sample project for electronics, Instrument Guide is a full-stack application for
+technical information and guidance about electrical and electronics instruments. It
+includes a Java 21 / Spring Boot AI service, a Spring Cloud API Gateway, a React/Vite
+frontend, MongoDB catalog and history storage, and PostgreSQL with pgvector for
+datasheet retrieval.
 
 ## Requirements
 
