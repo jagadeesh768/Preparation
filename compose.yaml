@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: instrumentdb
+      POSTGRES_USER: instrument
+      POSTGRES_PASSWORD: instrument
+    ports:
+      - "5432:5432"
+    volumes:
+      - instrument-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U instrument -d instrumentdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY before starting Compose}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/instrumentdb
+      SPRING_DATASOURCE_USERNAME: instrument
+      SPRING_DATASOURCE_PASSWORD: instrument
+      MONGODB_URI: "${MONGODB_URI:-mongodb://host.docker.internal:27017/instrument_guide}"
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-instrument_guide}
+      MONGODB_SEED_DEFAULTS: ${MONGODB_SEED_DEFAULTS:-true}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8081"
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    environment:
+      AI_SERVICE_URL: http://ai-service:8081
+    depends_on:
+      - ai-service
+    ports:
+      - "8080:8080"
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_API_PROXY_TARGET: http://api-gateway:8080
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+    depends_on:
+      - api-gateway
+    ports:
+      - "5173:5173"
+
+volumes:
+  instrument-postgres:
+  frontend-node-modules:

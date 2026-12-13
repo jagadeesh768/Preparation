@@ -1,0 +1,33 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: instrument-api-gateway
+  cloud:
+    gateway:
+      httpclient:
+        response-timeout: 10m
+      routes:
+        - id: ai-service
+          uri: ${AI_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/ai/**
+        - id: datasheet-service
+          uri: ${AI_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/datasheets/**
+        - id: device-catalog
+          uri: ${AI_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/devices/**
+        - id: conversation-history
+          uri: ${AI_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/history/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
