@@ -32,28 +32,28 @@ pipeline {
             }
         }
 
-        stage('Deploy to Oracle VM') {
+        stage('Deploy locally with Docker Compose') {
+            environment {
+                APP_HTTP_PORT = '8082'
+            }
             when {
                 expression {
-                    def host = env.ORACLE_VM_HOST
-                    return host != null && !host.trim().isEmpty()
+                    def enabled = env.LOCAL_CD_ENABLED
+                    return enabled != null && enabled.equalsIgnoreCase('true')
                 }
             }
             steps {
                 withCredentials([
-                    sshUserPrivateKey(
-                        credentialsId: 'oracle-vm-ssh-key',
-                        keyFileVariable: 'ORACLE_SSH_KEY',
-                        usernameVariable: 'ORACLE_SSH_USER'
-                    ),
-                    file(
-                        credentialsId: 'oracle-vm-known-hosts',
-                        variable: 'ORACLE_KNOWN_HOSTS'
-                    )
+                    string(credentialsId: 'instrument-guide-openai-api-key', variable: 'OPENAI_API_KEY'),
+                    string(credentialsId: 'instrument-guide-postgres-password', variable: 'POSTGRES_PASSWORD'),
+                    string(credentialsId: 'instrument-guide-mongodb-root-password', variable: 'MONGODB_ROOT_PASSWORD'),
+                    string(credentialsId: 'instrument-guide-mongodb-app-password', variable: 'MONGODB_APP_PASSWORD')
                 ]) {
                     bat '''
                         @echo off
-                        ssh -i "%ORACLE_SSH_KEY%" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="%ORACLE_KNOWN_HOSTS%" -o ConnectTimeout=20 "%ORACLE_SSH_USER%@%ORACLE_VM_HOST%" "cd ~/instrument-guide && git pull --ff-only origin main && docker compose --env-file .env -f compose.production.yaml up -d --build --remove-orphans && docker compose --env-file .env -f compose.production.yaml ps"
+                        docker compose --project-name instrument-guide-local --env-file .env.production.example -f compose.production.yaml up -d --build --remove-orphans
+                        if errorlevel 1 exit /b 1
+                        docker compose --project-name instrument-guide-local --env-file .env.production.example -f compose.production.yaml ps
                         if errorlevel 1 exit /b 1
                     '''
                 }

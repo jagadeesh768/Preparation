@@ -79,74 +79,32 @@ The Java package namespace is currently `com.example.demo`; the Gateway package 
 
 ## Jenkins
 
-The root `Jenkinsfile` polls the configured `main` branch every five minutes, runs
-backend tests and packaging, builds the Gateway, and runs the frontend production
-build. Create a Pipeline job using "Pipeline script from SCM", select Git, set the
-repository URL and `main` branch, and use `Jenkinsfile` as the script path. The
-Windows Jenkins agent needs Java 21, Node.js, and the OpenSSH client available to its
-service account.
+### Local Docker Compose CD
 
-### Oracle Cloud VM deployment
+The pipeline polls `main` every five minutes and runs CI on each detected change.
+After CI succeeds, it deploys the production Compose stack to this PC when
+`LOCAL_CD_ENABLED=true` is set in Jenkins' global environment variables. The local
+deployment is served at <http://localhost:8082>; it uses separate Docker volumes and
+does not replace the existing development app on ports 5173 and 8080.
 
-The pipeline deploys automatically after a successful build when `ORACLE_VM_HOST`
-is configured in Jenkins. If it is absent, the deploy stage is skipped. It uses two
-Jenkins credentials:
+The Jenkins Windows service must be able to run `docker` and access the Docker
+Engine. Add these Jenkins **Secret text** credentials under **Manage Jenkins →
+Credentials → System → Global credentials**:
 
-- `oracle-vm-ssh-key`: **SSH Username with private key** for the VM login.
-- `oracle-vm-known-hosts`: **Secret file** containing the verified VM host key in
-  OpenSSH `known_hosts` format.
+- `instrument-guide-openai-api-key`
+- `instrument-guide-postgres-password`
+- `instrument-guide-mongodb-root-password`
+- `instrument-guide-mongodb-app-password`
 
-Set `ORACLE_VM_HOST` to the VM's public IP or DNS name in Jenkins' global
-environment variables. The SSH username is stored in the `oracle-vm-ssh-key`
-credential (for example, `ubuntu`). Keep the VM's SSH port restricted to your own
-address in the Oracle Cloud network rules. Do not disable SSH host-key checking.
+Use your OpenAI API key for the first credential. Generate long random hexadecimal
+values for the three database password credentials (for example, with
+`openssl rand -hex 32`). Never paste secrets into the Jenkinsfile or commit them.
+The deployment uses `.env.production.example` only for non-secret defaults; the
+secret values are injected from Jenkins credentials at runtime.
 
-To prepare `oracle-vm-known-hosts`, run `ssh-keyscan -H <VM-public-IP>` from a
-trusted machine and verify its fingerprint against the VM's console before saving
-the result as a Jenkins **Secret file** credential. This lets SSH reject unexpected
-server keys.
-
-In **Manage Jenkins → Credentials → System → Global credentials**, add the SSH
-private key and known-hosts file using the exact IDs above. In **Manage Jenkins →
-System → Global properties → Environment variables**, set `ORACLE_VM_HOST`.
-
-Create an Ubuntu VM with at least 4 GB of memory (6 GB recommended; free-tier VM
-capacity depends on your Oracle region). In the VM's VCN/security list, allow
-inbound TCP 80 from the internet and TCP 22 only from your own public IP. Then
-install Docker Compose and Git:
-
-```bash
-sudo apt update
-sudo apt install -y docker.io docker-compose-v2 git
-sudo systemctl enable --now docker
-sudo usermod -aG docker "$USER"
-```
-
-Reconnect over SSH so the Docker group change takes effect, then prepare the
-deployment directory and environment file:
-
-```bash
-git clone --branch main https://github.com/jagadeesh768/Preparation.git ~/instrument-guide
-cd ~/instrument-guide
-cp .env.production.example .env
-chmod 600 .env
-```
-
-Edit `.env` on the VM. Set a valid OpenAI API key and replace all three password
-values with long random hexadecimal values (for example, generate each with
-`openssl rand -hex 32`). Do not copy `.env` into Git or Jenkins logs. The example
-file is only a template.
-
-Add inbound TCP port 80 to the Oracle Cloud network rules for the VM. For the first
-deployment, start the stack manually from `~/instrument-guide`:
-
-```bash
-docker compose --env-file .env -f compose.production.yaml up -d --build
-```
-
-The UI will then be available at `http://<VM-public-IP>/`. The production stack
-serves the React build with Nginx, routes `/api/` requests to the Gateway, and keeps
-PostgreSQL and MongoDB off the public network. Database volumes persist across
-deployments. The Jenkins deploy stage subsequently pulls the latest `main` commit
-and rebuilds/restarts the stack. For HTTPS, configure a domain and TLS reverse proxy
-before sharing the site publicly.
+In **Manage Jenkins → System → Global properties → Environment variables**, set
+`LOCAL_CD_ENABLED` to `true`. Then trigger **Build Now** on the
+`Instrument-Guide-CI` job. If CI passes and the Jenkins service account can access
+Docker, the app will be available at <http://localhost:8082>. Subsequent pushes to
+`main` are detected by polling and deployed after their CI stages pass. The PC,
+Jenkins service, and Docker Engine must remain running for builds and deployments.

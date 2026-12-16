@@ -81,7 +81,7 @@ services:
     depends_on:
       - api-gateway
     ports:
-      - "80:80"
+      - "${APP_HTTP_PORT:-80}:80"
     restart: unless-stopped
     networks:
       - internal
